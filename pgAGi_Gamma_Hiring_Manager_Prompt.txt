@@ -1,0 +1,282 @@
+Create a polished, technically accurate presentation for a hiring manager about my full-stack project, “pgAGi” (pronounced “PG-A-G-I”), an AI Technical Interview and RAG-based resume-driven interview application.
+
+Audience: engineering hiring manager, technical lead, or interviewer.
+Goal: explain the architecture, core implementation, end-to-end data flow, frontend/backend integration, engineering decisions, challenges, limitations, and future improvements. Present this as a serious working prototype, not as a production system or a claim of autonomous hiring.
+
+Presentation style:
+- 14 to 16 slides.
+- Modern technical product aesthetic: warm off-white background, deep green text, terracotta accents, restrained diagrams, clean code-inspired labels.
+- Use architecture diagrams, sequence diagrams, data-flow diagrams, and concise component maps.
+- Prefer diagrams and visual flows over paragraphs.
+- Use accurate technical terminology.
+- Include a small “Implementation evidence” footer on technical slides with the relevant file/module names.
+- Do not invent technologies, endpoints, metrics, user counts, accuracy claims, or production capabilities.
+- Do not describe the system as fully adaptive: the current active workflow is a fixed ten-question interview with planner-controlled topic coverage.
+- Do not describe the output as an automated hiring decision. Describe it as interview practice and evaluation assistance.
+
+PROJECT SUMMARY
+pgAGi is a resume-driven AI technical interview prototype. A candidate uploads a PDF or DOCX resume, enters their name and target role, and starts an interview. The backend extracts resume text locally, uses Gemini to convert it into a structured candidate profile, selects questions through a deterministic planner, retrieves supporting AI/ML knowledge from ChromaDB using embeddings, generates resume/project-grounded questions with Gemini, evaluates answers with Gemini, and builds a final report through deterministic aggregation. React provides the setup, interview, progress, and report experience.
+
+SLIDE 1 — Title
+Title: pgAGi — Resume-Driven AI Technical Interviews
+Subtitle: From resume upload to structured technical feedback
+Include a simple visual pipeline: Resume -> Profile -> Questions -> Evaluation -> Report.
+Speaker message: This project demonstrates an end-to-end AI product, combining document processing, LLM orchestration, RAG, stateful interview workflow, and a React frontend.
+
+SLIDE 2 — The Problem
+Explain the problem:
+- Generic interview practice does not reflect a candidate’s actual experience.
+- Interviewers need questions connected to projects, skills, technologies, and claims.
+- Candidates need structured feedback rather than only a pass/fail result.
+Solution statement: pgAGi turns the candidate’s own resume into the source for a project-focused technical interview.
+
+SLIDE 3 — Product Experience
+Show the candidate journey:
+1. Upload PDF or DOCX resume.
+2. Enter candidate name and target role.
+3. Start an interview session.
+4. Answer ten backend-generated questions.
+5. Receive answer evaluations and a final report.
+Mention that questions always come from the backend; the frontend only renders backend responses and manages UI state.
+
+SLIDE 4 — High-Level Architecture
+Create an architecture diagram with these layers:
+Frontend:
+- React/Vite SPA
+- Home/setup page
+- Interview page
+- Report page
+- Central API service
+Backend:
+- FastAPI application
+- Active interview router
+- InterviewService orchestration
+- ResumeParser
+- QuestionPlanner
+- InterviewRetriever
+- InterviewContextBuilder
+- InterviewQuestionGenerator
+- InterviewAnswerEvaluator
+- InterviewResultGenerator
+- InterviewSessionManager
+AI/data layer:
+- Gemini for resume parsing, question generation, and answer evaluation
+- SentenceTransformer all-MiniLM-L6-v2 for embeddings
+- ChromaDB persistent vector store
+- Local PDF/DOCX text extraction
+Evidence: backend/app/main.py, backend/app/api/interview_routes.py, backend/app/interview/interview_service.py.
+
+SLIDE 5 — Frontend Architecture
+Explain the React structure:
+- App.jsx defines BrowserRouter routes: /, /interview/:sessionId, /report/:sessionId.
+- Home.jsx renders setup and starts the session.
+- SetupForm.jsx validates the resume, file type, size, name, and target role.
+- services/api.js centralizes HTTP calls and API errors.
+- Interview.jsx obtains sessionId from the URL, loads the session if needed, submits answers, and navigates on completion.
+- InterviewCard.jsx displays question metadata and answer input.
+- ProgressBar.jsx calculates progress dynamically from question_number / total_questions.
+- Report.jsx renders the final report and can reload completed session data.
+Mention that Vite reads VITE_API_BASE_URL, defaulting to http://127.0.0.1:8000.
+
+SLIDE 6 — Resume Upload and Parsing Flow
+Create a sequence diagram:
+Candidate -> React SetupForm: select PDF/DOCX
+SetupForm -> api.js: candidateName, targetRole, File object
+api.js -> FastAPI: POST /interview/start multipart/form-data
+FastAPI -> ResumeParser: uploaded bytes and filename
+ResumeParser -> PyMuPDF/python-docx: extract text in memory
+ResumeParser -> Gemini: structured extraction prompt
+Gemini -> ResumeParser: candidate profile JSON
+ResumeParser -> Pydantic: validate CandidateProfile
+FastAPI -> InterviewService: candidate profile + target role
+Important implementation details:
+- Supported extensions: .pdf and .docx.
+- Upload size limit: 10 MB.
+- Uploaded files are processed in memory and are not permanently stored by this flow.
+- Empty/unreadable resumes are rejected.
+- Explicit candidate name from the form overrides the parsed resume name.
+- The parser instructs Gemini not to invent resume information.
+Evidence: backend/app/resume/parser.py, backend/app/api/interview_routes.py, frontend/src/components/SetupForm.jsx, frontend/src/services/api.js.
+
+SLIDE 7 — Candidate Profile Contract
+Show the structured profile passed into the interview system:
+CandidateProfile:
+- name
+- target_role
+- technical_skills[]
+- professional_skills[]
+- projects[]
+  - name
+  - description
+  - technologies[]
+  - candidate_claims[]
+- experience[]
+- education[]
+- certifications[]
+- summary
+Explain why candidate_claims matter: they preserve factual claims explicitly written in the resume and give the interviewer a basis for probing project understanding without fabricating achievements.
+Evidence: backend/app/models/schemas.py and backend/app/resume/parser.py.
+
+SLIDE 8 — Question Planning and Generation
+Show two connected stages:
+1. Deterministic planner:
+- Selects a planned topic and skill for each question.
+- Current active sequence has ten main topics: Machine Learning, Python, NLP, BERT, Transformers, Deep Learning, RAG, FastAPI, Docker, AWS.
+- Selects a relevant project using project names, descriptions, technologies, and candidate claims, with a fallback to the first project.
+- Tracks previous questions/concepts and adds avoid lists.
+2. Gemini question generator:
+- Receives candidate context, selected project, claims, question plan, retrieved knowledge, and previous questions.
+- Generates only the question text.
+- Application code controls metadata such as topic, skill, project, difficulty, and question_type.
+- The prompt requests one practical, focused question and anti-repetition.
+Important accuracy note: the current topic sequence is deterministic and does not dynamically change the ten-topic order based on every resume or role.
+Evidence: backend/app/interview/planner.py and backend/app/interview/question_generator.py.
+
+SLIDE 9 — RAG Knowledge Pipeline
+Create a pipeline diagram:
+Knowledge-base PDFs -> page extraction -> text cleaning -> 1,000-character chunks with 150-character overlap -> all-MiniLM-L6-v2 embeddings -> ChromaDB.
+Runtime:
+- InterviewRetriever builds a topic/skill query.
+- ChromaDB returns the top five technical chunks.
+- ContextBuilder attaches retrieved text, page numbers, chunk indexes, and distances.
+- Gemini uses this as background technical knowledge when generating questions.
+Clarify the current boundary: retrieval is topic-based and uses the technical knowledge base; it is not a candidate-resume vector search.
+Evidence: backend/rag/loader.py, chunker.py, embeddings.py, vector_store.py, ingest.py, backend/app/interview/retriever.py.
+
+SLIDE 10 — Exact API Contract and Frontend Connection
+Show a table:
+Endpoint: GET /
+Purpose: backend health-style response.
+
+Endpoint: POST /interview/start
+Request: multipart/form-data with candidate_name, target_role, resume.
+Response: session_id, question_number, total_questions, question object.
+
+Endpoint: POST /interview/{session_id}/answer
+Request JSON: { "answer": "..." }.
+Response while active: status, session_id, question_number, total_questions, evaluation, decision, question.
+Response when complete: status completed, session_id, question_number, total_questions, evaluation, decision, report.
+
+Endpoint: GET /interview/{session_id}
+Purpose: reload the in-memory session for interview/report refresh.
+Important: there is no separate active public report endpoint; the final report is returned on completion and persisted on the session object for reload.
+
+Frontend connection:
+- api.js builds the API URL from VITE_API_BASE_URL.
+- FormData is used for resume upload without manually setting Content-Type.
+- URL params preserve sessionId across navigation.
+
+SLIDE 11 — Interview Session Lifecycle
+Create a state diagram:
+Created -> Active Q1 -> Answer saved -> Evaluated -> Question finished -> Next question -> ... -> Q10 evaluated -> Completed -> Report.
+Explain InterviewService responsibilities:
+- Create UUID session.
+- Generate and save first question.
+- Load current question.
+- Reject empty answers and invalid sessions.
+- Save answer and evaluation.
+- Finish the current question.
+- Generate the next main question.
+- On question ten, complete the session and generate the report.
+Mention duplicate/completed submission behavior: completed sessions return a completed response rather than evaluating another answer.
+Evidence: backend/app/interview/interview_service.py and session_manager.py.
+
+SLIDE 12 — Evaluation and Reporting
+Show the answer evaluation flow:
+Answer + question + candidate context + project context + retrieved knowledge -> Gemini evaluator -> normalized evaluation.
+Evaluation fields include:
+- score 0–10
+- technical correctness
+- relevance
+- depth
+- clarity
+- strengths
+- missing concepts
+- technical issues
+- feedback
+Then show deterministic report aggregation:
+- average score
+- category averages
+- overall assessment
+- recommendation
+- strengths
+- improvement areas
+- question_results
+Category labels are mapped to numeric values: very weak=2, weak=4, moderate=6, strong=8, very strong=10.
+Important accuracy note: the active evaluator context currently provides less project/RAG grounding than the question-generation context, so this is an identified improvement area.
+Evidence: answer_evaluator.py and result_generator.py.
+
+SLIDE 13 — Error Handling and Operational Behavior
+Explain current handling:
+Frontend:
+- missing resume
+- unsupported extension
+- file over 10 MB
+- empty answer
+- unavailable backend
+- invalid response/session errors
+- loading and disabled-submit states
+Backend:
+- multipart validation
+- Pydantic profile validation
+- 400 for value errors
+- 404 for missing sessions on GET
+- 500 mapping for unexpected exceptions
+- CORS allows localhost:5173 and 127.0.0.1:5173
+Be candid: unexpected backend exceptions currently expose str(e) in HTTP 500 details and should be replaced with safer structured logging/error responses in production.
+
+SLIDE 14 — Deployment and Run Model
+Show local development:
+Backend:
+cd D:\pgAgi\backend
+.\venv\Scripts\activate
+uvicorn app.main:app --reload
+URL: http://127.0.0.1:8000
+
+Frontend development:
+cd D:\pgAgi\frontend
+npm install
+npm run dev
+URL: http://localhost:5173
+
+Frontend Docker production build:
+- Node 24 slim build stage.
+- npm install and npm run build.
+- Nginx serves the dist output on port 80.
+Commands:
+docker build -t pgagi-frontend .
+docker run --rm -p 5173:80 pgagi-frontend
+Mention that the frontend image does not include the backend; the backend must run separately or be added to orchestration.
+
+SLIDE 15 — Engineering Challenges and Honest Limitations
+Present as a prioritized table with challenge, impact, and next step:
+1. In-memory sessions: restart loses interviews; multiple workers do not share state. Next: PostgreSQL/Redis persistence, expiration, ownership, and recovery.
+2. LLM-based hiring-related scoring: risk of bias, inconsistency, and uncalibrated recommendations. Next: rubric calibration, benchmark answers, evaluator agreement, audit trail, and human review.
+3. Missing runtime dependencies in the original requirements: clean installs can fail. Next: pin and verify all imports, including Gemini, ChromaDB, sentence-transformers, and dotenv.
+4. Synchronous heavy work: embeddings, model loading, parsing, and Gemini calls can block requests. Next: background jobs, async provider clients, caching, and startup/lazy model strategy.
+5. Candidate-specific RAG gap: current retrieval is topic-based. Next: index resume/project content separately and use hybrid retrieval.
+6. Fixed question coverage: every candidate receives the same ten topic sequence. Next: role/resume-supported dynamic coverage with constraints.
+7. OCR gap: scanned image-only resumes may produce no text. Next: OCR fallback and document quality detection.
+8. No authentication/rate limiting: session IDs are the access boundary. Next: authenticated sessions, authorization, quotas, and provider cost controls.
+9. Legacy duplicate orchestration: InterviewService is active; InterviewController/controller and interview.py contain older alternatives. Next: consolidate after test coverage is established.
+
+SLIDE 16 — Testing, Roadmap, and Closing
+Testing reality:
+- The repository contains many test_*.py scripts covering concepts such as parsing, chunking, embeddings, retrieval, planning, sessions, evaluation, and reports.
+- Most are manual scripts rather than assertion-based pytest tests.
+- Current gaps: no comprehensive HTTP route tests, frontend tests, upload edge-case tests, concurrency tests, persistence tests, or LLM calibration tests.
+Roadmap:
+Phase 1: pin dependencies, add pytest/TestClient coverage, add upload fixtures, safer errors, and structured logs.
+Phase 2: persist sessions, add authentication, retries/timeouts, rate limits, OCR, and observability.
+Phase 3: candidate-specific hybrid RAG, dynamic role-aware planning, evaluator calibration, human review, and production deployment orchestration.
+Closing message:
+“pgAGi demonstrates a complete resume-to-interview-to-report workflow. Its strongest engineering value is the integration of document extraction, structured LLM parsing, deterministic planning, semantic retrieval, stateful orchestration, and a responsive React experience. The next step is hardening the prototype for persistence, fairness, observability, security, and reproducibility.”
+
+FINAL PRESENTATION REQUIREMENTS
+- Include one end-to-end sequence diagram spanning browser, FastAPI, parser, Gemini, planner, retriever, ChromaDB, evaluator, and report generator.
+- Include one exact API mapping slide.
+- Include one architecture slide and one challenge/roadmap slide.
+- Use code/module names as evidence, but do not overwhelm slides with source code.
+- Clearly distinguish active production path from legacy/unused modules.
+- Keep every claim grounded in the repository as described above.
+- Add concise speaker notes for each slide explaining what I should say to a hiring manager.
