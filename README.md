@@ -315,6 +315,11 @@ Also confirm that the frontend is opened at `http://localhost:5173` or `http://1
 
 Use a readable PDF or DOCX smaller than 10 MB. Image-only scanned documents may not contain extractable text.
 
-## Presentation Material
 
-The file [pgAGi_Gamma_Hiring_Manager_Prompt.txt](pgAGi_Gamma_Hiring_Manager_Prompt.txt) contains a complete Gamma AI prompt describing the architecture, implementation, API flow, challenges, limitations, roadmap, and hiring-manager presentation structure.
+https://github.com/user-attachments/assets/48dee054-2681-4c2f-8997-35f193ae6c74
+
+
+
+
+
+
