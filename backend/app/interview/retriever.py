@@ -87,11 +87,7 @@ class InterviewRetriever:
         print(query)
 
         # Convert query into embedding
-        query_embedding = (
-            self.embedding_model.embed_text(
-                query
-            )
-        )
+        query_embedding = self.embedding_model.embed_text(query)
 
         # Search ChromaDB
         results = self.vector_store.search(
@@ -99,9 +95,15 @@ class InterviewRetriever:
             n_results=top_k,
         )
 
-        documents = results["documents"][0]
-        metadatas = results["metadatas"][0]
-        distances = results["distances"][0]
+        documents = (results.get("documents") or [[]])[0]
+        metadatas = (results.get("metadatas") or [[]])[0]
+        distances = (results.get("distances") or [[]])[0]
+
+        if not documents:
+            return {
+                "query": query,
+                "results": [],
+            }
 
         formatted_results = []
 

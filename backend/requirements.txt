@@ -1,0 +1,16 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pymupdf
+python-docx
+google-genai
+python-dotenv
+chromadb
+sentence-transformers
+# Use CPU wheels: the default Linux PyTorch package pulls in several GB of CUDA libraries,
+# which can exceed a serverless function's deployment artifact limit.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.6.0+cpu
+pydantic
+httpx
+aiohttp

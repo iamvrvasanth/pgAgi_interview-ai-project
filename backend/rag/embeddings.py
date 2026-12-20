@@ -1,3 +1,9 @@
+import os
+
+os.environ.setdefault("HF_HOME", "/tmp/huggingface")
+os.environ.setdefault("HF_HUB_CACHE", "/tmp/huggingface/hub")
+os.environ.setdefault("SENTENCE_TRANSFORMERS_HOME", "/tmp/sentence-transformers")
+
 from sentence_transformers import SentenceTransformer
 
 

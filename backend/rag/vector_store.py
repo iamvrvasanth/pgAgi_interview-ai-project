@@ -1,4 +1,20 @@
+import os
+
 import chromadb
+
+
+def _writable_directory(path: str) -> str:
+    try:
+        os.makedirs(path, exist_ok=True)
+        probe = os.path.join(path, ".write_test")
+        with open(probe, "w", encoding="utf-8") as handle:
+            handle.write("ok")
+        os.remove(probe)
+        return path
+    except OSError:
+        fallback = "/tmp/chroma_db"
+        os.makedirs(fallback, exist_ok=True)
+        return fallback
 
 
 class VectorStore:
@@ -8,7 +24,7 @@ class VectorStore:
         collection_name: str = "ai_ml_knowledge",
     ):
         self.client = chromadb.PersistentClient(
-            path=persist_directory
+            path=_writable_directory(persist_directory)
         )
 
         self.collection = self.client.get_or_create_collection(
@@ -25,17 +41,13 @@ class VectorStore:
         metadatas = []
 
         for index, document in enumerate(documents):
-
             metadata = document["metadata"]
-
-            # Create a stable unique ID for every chunk
             document_id = (
                 f"{metadata['source']}_"
                 f"{metadata['page_number']}_"
                 f"{metadata['chunk_index']}_"
                 f"{index}"
             )
-
             ids.append(document_id)
             texts.append(document["text"])
             metadatas.append(metadata)
@@ -55,6 +67,13 @@ class VectorStore:
         query_embedding: list[float],
         n_results: int = 5,
     ):
+        if self.collection.count() == 0:
+            return {
+                "documents": [[]],
+                "metadatas": [[]],
+                "distances": [[]],
+            }
+
         return self.collection.query(
             query_embeddings=[query_embedding],
             n_results=n_results,

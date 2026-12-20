@@ -1,4 +1,5 @@
 # Secrets and local environment files
+.env
 backend/.env
 frontend/.env
 frontend/.env.*
@@ -24,3 +25,16 @@ backend/chroma_db/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Vercel local link metadata
+.vercel/
+
+# AWS deployment configuration
+.aws/
+*.tfstate*
+.terraform/
+.vercel
+
+/backend/appwrite-function.tar.gz
+/appwrite-function-source/.env
+/appwrite-function-deploy/.env

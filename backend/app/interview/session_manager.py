@@ -1,5 +1,11 @@
 from datetime import datetime
+from contextvars import ContextVar
 from uuid import uuid4
+
+
+# Appwrite functions may execute requests in different workers. The function
+# adapter installs a request-local session map loaded from Appwrite TablesDB.
+_request_sessions = ContextVar("interview_sessions", default=None)
 
 
 class InterviewSessionManager:
@@ -11,7 +17,20 @@ class InterviewSessionManager:
     TOTAL_QUESTIONS = 10
 
     def __init__(self):
-        self.sessions = {}
+        self._sessions = {}
+
+    @property
+    def sessions(self):
+        request_sessions = _request_sessions.get()
+        return request_sessions if request_sessions is not None else self._sessions
+
+    @staticmethod
+    def use_sessions(sessions):
+        return _request_sessions.set(sessions)
+
+    @staticmethod
+    def reset_sessions(token):
+        _request_sessions.reset(token)
 
     # =====================================================
     # Create session
@@ -34,7 +53,7 @@ class InterviewSessionManager:
             "status": "active",
 
             "target_role": target_role,
-            "candidate": candidate,
+            "candidate": candidate.model_dump(mode="json") if hasattr(candidate, "model_dump") else candidate,
 
             # Completed question history
             "questions": [],

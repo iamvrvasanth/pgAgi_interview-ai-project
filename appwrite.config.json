@@ -1,0 +1,64 @@
+{
+    "organizationId": "6b2780345c5c75aac1cd",
+    "projectId": "pgagi-interview-ai",
+    "projectName": "interview rag",
+    "endpoint": "https://sgp.cloud.appwrite.io/v1",
+    "functions": [
+        {
+            "$id": "pgagi-interview-api",
+            "name": "pgAGi Interview API",
+            "runtime": "python-ml-3.11",
+            "buildSpecification": "s-2vcpu-2gb",
+            "runtimeSpecification": "s-2vcpu-2gb",
+            "execute": [
+                "any"
+            ],
+            "events": [],
+            "scopes": [
+                "rows.read",
+                "rows.write"
+            ],
+            "schedule": "",
+            "interval": 0,
+            "timeout": 120,
+            "enabled": true,
+            "logging": true,
+            "entrypoint": "src/main.py",
+            "commands": "pip install -r requirements.txt",
+            "ignore": [
+                "__pypackages__"
+            ],
+            "deploymentRetention": 0,
+            "path": "appwrite-function-deploy",
+            "previewDomainTarget": "region",
+            "previewDomainLabel": "pgagi-interview-api"
+        }
+    ],
+    "tablesDB": [
+        {
+            "$id": "pgagi_interview_sessions",
+            "name": "pgAGi Interview Sessions",
+            "enabled": true
+        }
+    ],
+    "tables": [
+        {
+            "$id": "interview_sessions",
+            "$permissions": [],
+            "databaseId": "pgagi_interview_sessions",
+            "name": "interview_sessions",
+            "enabled": true,
+            "rowSecurity": false,
+            "columns": [
+                {
+                    "$id": "payload",
+                    "key": "payload",
+                    "type": "longtext",
+                    "required": true,
+                    "array": false
+                }
+            ],
+            "indexes": []
+        }
+    ]
+}
