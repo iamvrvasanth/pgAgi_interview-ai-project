@@ -1,7 +1,17 @@
 """Appwrite Functions entrypoint for the existing FastAPI application."""
 
+import sys
+from pathlib import Path
+
 import httpx
 from aiohttp import web
+
+# Appwrite's Python runner may execute this file with ``src`` as its import
+# root. The FastAPI package is a sibling of ``src``, so add the function root
+# explicitly before importing it.
+FUNCTION_ROOT = Path(__file__).resolve().parent.parent
+if str(FUNCTION_ROOT) not in sys.path:
+    sys.path.insert(0, str(FUNCTION_ROOT))
 
 from app.main import app
 
