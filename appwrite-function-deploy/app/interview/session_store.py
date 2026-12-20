@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 import httpx
 from fastapi import HTTPException, Request
+from fastapi.encoders import jsonable_encoder
 
 
 class AppwriteSessionStore:
@@ -63,7 +64,7 @@ class AppwriteSessionStore:
 
     def save(self, session: dict):
         session_id = session["session_id"]
-        data = {"payload": json.dumps(session, ensure_ascii=False)}
+        data = {"payload": json.dumps(jsonable_encoder(session), ensure_ascii=False)}
         response = httpx.put(
             self._row_url(session_id),
             headers=self.headers,
